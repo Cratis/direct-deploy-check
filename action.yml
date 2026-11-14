@@ -1,0 +1,35 @@
+name: Cratis Direct deploy check
+description: >-
+  Ask Cratis Direct whether this deploy may proceed. Put it first in a deploy job.
+  Fails fast while the environment is frozen and never passes unless Direct says pass.
+author: Cratis
+branding:
+  icon: shield
+  color: blue
+inputs:
+  direct-url:
+    description: Base URL of Cratis Direct, for example https://direct.example.com.
+    required: true
+  environment:
+    description: Name of the environment this job deploys to, as in the job's `environment:`.
+    required: true
+  audience:
+    description: OIDC token audience. Defaults to the origin of direct-url.
+    required: false
+    default: ''
+  max-wait-seconds:
+    description: How long to keep retrying while Direct is unreachable before failing.
+    required: false
+    default: '1800'
+  wait-minutes:
+    description: Poll for up to this many minutes while the verdict is wait, instead of failing at once. 0 fails fast.
+    required: false
+    default: '0'
+outputs:
+  verdict:
+    description: The verdict from Direct, `pass` or `wait`.
+  held-deploy-id:
+    description: Id of the held deploy Direct recorded for a wait verdict, empty otherwise.
+runs:
+  using: node20
+  main: index.js
