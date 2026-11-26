@@ -8,5 +8,8 @@ on:
 jobs:
   update:
     uses: Cratis/Workflows/.github/workflows/update-packages.yml@main
+    with:
+      # jobWeight: heavy
+      runs-on: ${{ vars.RUNNER_FORCE || 'cratis-arc' }}
     secrets:
       PAT_WORKFLOWS: ${{ secrets.PAT_WORKFLOWS }}
