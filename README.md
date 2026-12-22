@@ -25,6 +25,8 @@ jobs:
 
 `permissions: id-token: write` is mandatory. Without it the step fails with "No OIDC token available".
 
+The action runs on Node 24. A self-hosted runner must be version 2.327.1 or later.
+
 ## Inputs
 
 | Input | Required | Default | Meaning |
@@ -57,7 +59,7 @@ jobs:
 
 ## Development
 
-No build step: `index.js` is committed and runs on Node 20 with no dependencies.
+No build step: `index.js` is committed and runs on Node 24 with no dependencies.
 
 ```bash
 node --test test/index.test.js test/package.test.js

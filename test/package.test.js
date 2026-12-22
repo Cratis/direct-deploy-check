@@ -11,9 +11,9 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('action.yml runs the committed index.js on node20 with no build step', () => {
+test('action.yml runs the committed index.js on node24 with no build step', () => {
     const action = read('action.yml');
-    assert.match(action, /using: node20/);
+    assert.match(action, /using: node24/);
     assert.match(action, /main: index\.js/);
     assert.ok(fs.existsSync(path.join(root, 'index.js')));
 });

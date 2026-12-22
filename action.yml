@@ -31,5 +31,5 @@ outputs:
   held-deploy-id:
     description: Id of the held deploy Direct recorded for a wait verdict, empty otherwise.
 runs:
-  using: node20
+  using: node24
   main: index.js
