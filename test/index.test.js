@@ -5,7 +5,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { run, parseVerdict } = require('../index.js');
@@ -169,4 +171,49 @@ test('reason cannot inject workflow commands or extra lines', async () => {
 
 test('parseVerdict accepts a minimal pass', () => {
     assert.equal(parseVerdict({ verdict: 'pass', reason: '' }).verdict, 'pass');
+});
+
+/** Runs the action as its own process against a local server that serves both the OIDC endpoint and Direct. */
+async function runProcess(respond, script = [path.join(__dirname, '..', 'index.js')]) {
+    const server = http.createServer(respond);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    try {
+        const env = { ...baseEnv(), 'INPUT_DIRECT-URL': origin, 'INPUT_MAX-WAIT-SECONDS': '0', ACTIONS_ID_TOKEN_REQUEST_URL: `${origin}/oidc` };
+        const child = spawn(process.execPath, script, { env, stdio: 'ignore', timeout: 5000 });
+        return await new Promise((resolve, reject) => {
+            child.on('error', reject);
+            child.on('exit', (code, signal) => resolve(signal ?? code));
+        });
+    } finally {
+        server.closeAllConnections();
+        server.close();
+    }
+}
+
+const sendToken = response => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ value: 'oidc-jwt' }));
+
+/** Sends the headers and the start of a body that never ends. */
+const stall = (response, status) => { response.writeHead(status); response.write('x'); };
+
+test('the process exits 0 on an explicit pass', async () => {
+    assert.equal(await runProcess((request, response) =>
+        request.url.startsWith('/oidc') ? sendToken(response) : response.writeHead(200).end(JSON.stringify(pass))), 0);
+});
+
+for (const status of [403, 503]) {
+    test(`the process fails at once when Direct answers ${status} and never ends the body`, async () => {
+        assert.equal(await runProcess((request, response) =>
+            request.url.startsWith('/oidc') ? sendToken(response) : stall(response, status)), 1);
+    });
+}
+
+test('the process fails at once when the token is refused and the body never ends', async () => {
+    assert.equal(await runProcess((request, response) => stall(response, 403)), 1);
+});
+
+test('the process fails when it ends before the check settles', async () => {
+    const file = path.join(__dirname, '..', 'index.js');
+    const neverSettles = `globalThis.fetch = () => new Promise(() => {}); process.argv[1] = ${JSON.stringify(file)}; require('node:module').runMain();`;
+    assert.equal(await runProcess((request, response) => response.end(), ['-e', neverSettles]), 1);
 });

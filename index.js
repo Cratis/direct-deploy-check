@@ -95,6 +95,11 @@ function parseVerdict(payload) {
     };
 }
 
+/** Drops a body nobody reads. Left open, its connection keeps the process alive after the outcome is decided. */
+function discard(response) {
+    response.body?.cancel().catch(() => {});
+}
+
 async function requestOidcToken(env, audience, fetchImpl) {
     const url = env.ACTIONS_ID_TOKEN_REQUEST_URL;
     const bearer = env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
@@ -107,7 +112,10 @@ async function requestOidcToken(env, audience, fetchImpl) {
         headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json' },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
-    if (!response.ok) throw new Failure(`Could not get a GitHub OIDC token (HTTP ${response.status}).`);
+    if (!response.ok) {
+        discard(response);
+        throw new Failure(`Could not get a GitHub OIDC token (HTTP ${response.status}).`);
+    }
     const { value } = await response.json();
     if (typeof value !== 'string' || value === '') throw new Failure('GitHub returned no OIDC token.');
     return value;
@@ -130,6 +138,7 @@ async function askDirect(configuration, token, fetchImpl) {
     } catch (error) {
         return { retry: `request failed (${error && error.name ? error.name : 'error'})` };
     }
+    if (response.status !== 200) discard(response);
     if (response.status >= 500 || response.status === 429) return { retry: `HTTP ${response.status}` };
     if (response.status !== 200) {
         const hint = response.status === 400 ? ' The job must declare `environment:`, and the `environment` input must name that same environment.' : '';
@@ -221,6 +230,8 @@ async function run({
 module.exports = { run, readConfiguration, parseVerdict, clean };
 
 if (require.main === module) {
+    // Failure until proven otherwise: a process that ends before the check settles must not look like a pass.
+    process.exitCode = 1;
     run().then(code => { process.exitCode = code; }, error => {
         console.log(`::error::Unexpected failure: ${clean(error && error.message)}`);
         process.exitCode = 1;

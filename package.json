@@ -1,6 +1,6 @@
 {
     "name": "direct-deploy-check",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "private": true,
     "description": "Cratis Direct deploy check GitHub Action",
     "license": "MIT",

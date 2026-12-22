@@ -16,7 +16,7 @@ jobs:
       id-token: write   # required: Direct verifies the job with its OIDC token
       contents: read
     steps:
-      - uses: cratis/direct-deploy-check@v1
+      - uses: cratis/direct-deploy-check@v2
         with:
           direct-url: https://direct.example.com
           environment: production   # the name used in `environment:` above
@@ -25,7 +25,7 @@ jobs:
 
 `permissions: id-token: write` is mandatory. Without it the step fails with "No OIDC token available".
 
-The action runs on Node 24. A self-hosted runner must be version 2.327.1 or later.
+The action runs on Node 24. A self-hosted runner must be version 2.327.1 or later. On an older runner, stay on `v1`.
 
 ## Inputs
 
